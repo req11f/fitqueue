@@ -11,28 +11,32 @@ export class ScheduleService {
   }
 
   createSession(input) {
-    if (!input.title || !input.trainer) {
+    const title = typeof input.title === 'string' ? input.title.trim() : '';
+    const trainer = typeof input.trainer === 'string' ? input.trainer.trim() : '';
+    if (!title || !trainer) {
       throw new ValidationError('Вкажіть назву заняття та тренера');
     }
-    if (input.title.length > 60) {
+    if (title.length > 60) {
       throw new ValidationError('Назва заняття задовга');
     }
     const startsAt = new Date(input.startsAt);
     if (Number.isNaN(startsAt.getTime())) {
       throw new ValidationError('Невірна дата початку');
     }
-    const capacity = Number(input.capacity);
-    if (!(capacity >= 1 && capacity <= 40)) {
-      throw new ValidationError('Місткість має бути від 1 до 40');
+    if (startsAt <= this.#clock()) {
+      throw new ValidationError('Заняття не можна створити в минулому');
     }
-    const durationMin = Number(input.durationMin);
-    if (!(durationMin >= 30 && durationMin <= 180)) {
-      throw new ValidationError('Тривалість має бути від 30 до 180 хвилин');
+    const { capacity, durationMin } = input;
+    if (!Number.isInteger(capacity) || capacity < 1 || capacity > 40) {
+      throw new ValidationError('Місткість має бути цілим числом від 1 до 40');
+    }
+    if (!Number.isInteger(durationMin) || durationMin < 30 || durationMin > 180) {
+      throw new ValidationError('Тривалість має бути цілим числом від 30 до 180 хвилин');
     }
     return this.#store.addSession(
       new ClassSession({
-        title: input.title,
-        trainer: input.trainer,
+        title,
+        trainer,
         startsAt,
         durationMin,
         capacity,
