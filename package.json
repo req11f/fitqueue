@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node src/server.js",
-    "complexity": "node tools/complexity.mjs src"
+    "complexity": "node tools/complexity.mjs src",
+    "test": "node --test \"test/*.test.js\""
   }
 }
