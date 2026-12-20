@@ -51,3 +51,5 @@ curl -X POST http://localhost:3000/api/members \
 - [Бріф](docs/Project_Brief.docx), [бачення](docs/Project_Vision.docx)
 - [SRS](docs/SRS.docx), [User Stories](docs/User_Stories.docx)
 - [План проєкту](docs/project_plan.docx)
+- [Тест-план](docs/test_plan.docx), [метрики якості](docs/quality_report.md)
+- [Project Portfolio](docs/PROJECT_PORTFOLIO.md)
