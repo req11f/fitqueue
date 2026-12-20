@@ -62,4 +62,38 @@ export class BookingService {
       throw new NotFoundError('Заняття не знайдено');
     }
   }
+
+  cancel(bookingId) {
+    const booking = this.#store.getBooking(Number(bookingId));
+    if (booking) {
+      if (booking.status !== 'cancelled') {
+        const session = this.#store.getSession(booking.sessionId);
+        const now = this.#clock();
+        let promoted = null;
+        if (booking.status === 'booked') {
+          if ((session.startsAt.getTime() - now.getTime()) / 60000 >= 120) {
+            this.#store.setBookingStatus(booking.id, 'cancelled');
+            const next = this.#store.firstWaiting(session.id);
+            if (next) {
+              this.#store.setBookingStatus(next.id, 'booked');
+              promoted = next.id;
+            }
+          } else {
+            throw new ConflictError('Скасувати запис можна не пізніше ніж за 2 години');
+          }
+        } else {
+          if (session.startsAt > now) {
+            this.#store.setBookingStatus(booking.id, 'cancelled');
+          } else {
+            throw new ConflictError('Заняття вже почалося');
+          }
+        }
+        return { id: booking.id, status: 'cancelled', promoted };
+      } else {
+        throw new ConflictError('Запис уже скасовано');
+      }
+    } else {
+      throw new NotFoundError('Запис не знайдено');
+    }
+  }
 }
