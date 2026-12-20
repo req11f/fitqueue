@@ -162,3 +162,18 @@ describe('BookingService.cancel', () => {
     assert.throws(() => context.bookings.cancel(77), NotFoundError);
   });
 });
+
+describe('BookingService.cancel in the waiting list', () => {
+  it('should_keep_others_waiting_when_someone_leaves_the_queue', () => {
+    // Arrange
+    const session = context.addSession({ capacity: 1 });
+    book(session, context.addMember());
+    const second = book(session, context.addMember());
+    const third = book(session, context.addMember());
+    // Act
+    const result = context.bookings.cancel(second.id);
+    // Assert
+    assert.equal(result.promoted, null);
+    assert.equal(context.store.getBooking(third.id).status, 'waiting');
+  });
+});
