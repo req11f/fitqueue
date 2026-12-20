@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Lint and test
+    runs-on: ubuntu-latest
+
+    steps:
+      # Отримати код репозиторію
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Node.js 24 має вбудовані тестовий раннер і SQLite, сторонні пакети не потрібні
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Check style and syntax
+        run: npm run lint
+
+      # Команда завершується з помилкою, якщо тест падає або покриття нижче порогу
+      - name: Run tests with coverage
+        run: npm run coverage
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/
+          retention-days: 7

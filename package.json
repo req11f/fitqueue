@@ -10,6 +10,8 @@
   "scripts": {
     "start": "node src/server.js",
     "complexity": "node tools/complexity.mjs src",
-    "test": "node --test \"test/*.test.js\""
+    "test": "node --test \"test/*.test.js\"",
+    "lint": "node tools/lint.mjs src test tools",
+    "coverage": "node -e \"fs.mkdirSync('coverage', { recursive: true })\" && node --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=80 --test-coverage-branches=75 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/*.test.js\""
   }
 }
