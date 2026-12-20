@@ -1,0 +1,15 @@
+export const LIMITS = Object.freeze({
+  titleMax: 60,
+  nameMin: 2,
+  nameMax: 60,
+  capacityMin: 1,
+  capacityMax: 40,
+  durationMin: 30,
+  durationMax: 180,
+  activeBookingsMax: 3,
+  waitingListMax: 5,
+  bookingClosesMin: 30,
+  cancelDeadlineMin: 120,
+  scheduleDays: 7,
+  bodyMaxChars: 10_000,
+});

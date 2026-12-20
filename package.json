@@ -8,6 +8,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "complexity": "node tools/complexity.mjs src"
   }
 }

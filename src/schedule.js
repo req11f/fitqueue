@@ -1,5 +1,8 @@
-import { ClassSession } from './domain.js';
-import { ValidationError } from './errors.js';
+import { BookingStatus, ClassSession } from './domain.js';
+import { LIMITS } from './rules.js';
+import { parseSessionInput, requireDate } from './validate.js';
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export class ScheduleService {
   #store;
@@ -11,49 +14,21 @@ export class ScheduleService {
   }
 
   createSession(input) {
-    const title = typeof input.title === 'string' ? input.title.trim() : '';
-    const trainer = typeof input.trainer === 'string' ? input.trainer.trim() : '';
-    if (!title || !trainer) {
-      throw new ValidationError('Вкажіть назву заняття та тренера');
-    }
-    if (title.length > 60) {
-      throw new ValidationError('Назва заняття задовга');
-    }
-    const startsAt = new Date(input.startsAt);
-    if (Number.isNaN(startsAt.getTime())) {
-      throw new ValidationError('Невірна дата початку');
-    }
-    if (startsAt <= this.#clock()) {
-      throw new ValidationError('Заняття не можна створити в минулому');
-    }
-    const { capacity, durationMin } = input;
-    if (!Number.isInteger(capacity) || capacity < 1 || capacity > 40) {
-      throw new ValidationError('Місткість має бути цілим числом від 1 до 40');
-    }
-    if (!Number.isInteger(durationMin) || durationMin < 30 || durationMin > 180) {
-      throw new ValidationError('Тривалість має бути цілим числом від 30 до 180 хвилин');
-    }
-    return this.#store.addSession(
-      new ClassSession({
-        title,
-        trainer,
-        startsAt,
-        durationMin,
-        capacity,
-      }),
-    );
+    const fields = parseSessionInput(input, this.#clock());
+    return this.#store.addSession(new ClassSession(fields));
   }
 
   listWeek(dateText) {
-    const from = dateText ? new Date(dateText) : this.#clock();
-    if (Number.isNaN(from.getTime())) {
-      throw new ValidationError('Невірна дата');
-    }
-    const to = new Date(from.getTime() + 7 * 24 * 60 * 60 * 1000);
-    return this.#store.listSessionsBetween(from, to).map((session) => ({
-      ...session,
-      free: session.capacity - this.#store.countByStatus(session.id, 'booked'),
-      waiting: this.#store.countByStatus(session.id, 'waiting'),
-    }));
+    const from = dateText ? requireDate(dateText, 'Невірна дата') : this.#clock();
+    const to = new Date(from.getTime() + LIMITS.scheduleDays * MS_PER_DAY);
+    return this.#store
+      .listSessionsBetween(from, to)
+      .map((session) => this.#withOccupancy(session));
+  }
+
+  #withOccupancy(session) {
+    const booked = this.#store.countByStatus(session.id, BookingStatus.BOOKED);
+    const waiting = this.#store.countByStatus(session.id, BookingStatus.WAITING);
+    return { ...session, free: session.capacity - booked, waiting };
   }
 }
