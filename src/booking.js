@@ -1,5 +1,6 @@
 import { Booking } from './domain.js';
 import { ConflictError, NotFoundError } from './errors.js';
+import { LIMITS } from './rules.js';
 
 export class BookingService {
   #store;
@@ -16,7 +17,7 @@ export class BookingService {
       const member = this.#store.getMember(Number(memberId));
       if (member) {
         const now = this.#clock();
-        if ((session.startsAt.getTime() - now.getTime()) / 60000 >= 30) {
+        if ((session.startsAt.getTime() - now.getTime()) / 60000 >= LIMITS.bookingClosesMin) {
           const active = this.#store.activeBookingsOfMember(member.id);
           let future = 0;
           for (const item of active) {
@@ -27,7 +28,7 @@ export class BookingService {
               future++;
             }
           }
-          if (future < 3) {
+          if (future < LIMITS.activeBookingsMax) {
             for (const item of active) {
               if (item.session.startsAt < session.endsAt && session.startsAt < item.session.endsAt) {
                 throw new ConflictError('У цей час ви вже записані на інше заняття');
@@ -36,7 +37,7 @@ export class BookingService {
             let status;
             if (this.#store.countByStatus(session.id, 'booked') < session.capacity) {
               status = 'booked';
-            } else if (this.#store.countByStatus(session.id, 'waiting') < 5) {
+            } else if (this.#store.countByStatus(session.id, 'waiting') < LIMITS.waitingListMax) {
               status = 'waiting';
             } else {
               throw new ConflictError('Місць немає, а черга очікування заповнена');
@@ -50,7 +51,7 @@ export class BookingService {
             }
             return { id: booking.id, status, position };
           } else {
-            throw new ConflictError('Досягнуто ліміт активних записів (3)');
+            throw new ConflictError(`Досягнуто ліміт активних записів (${LIMITS.activeBookingsMax})`);
           }
         } else {
           throw new ConflictError('Запис на це заняття вже закрито');
@@ -71,7 +72,7 @@ export class BookingService {
         const now = this.#clock();
         let promoted = null;
         if (booking.status === 'booked') {
-          if ((session.startsAt.getTime() - now.getTime()) / 60000 >= 120) {
+          if ((session.startsAt.getTime() - now.getTime()) / 60000 >= LIMITS.cancelDeadlineMin) {
             this.#store.setBookingStatus(booking.id, 'cancelled');
             const next = this.#store.firstWaiting(session.id);
             if (next) {
