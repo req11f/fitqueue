@@ -1,13 +1,31 @@
 import { createServer } from 'node:http';
-import { AppError } from './errors.js';
+import { AppError, ValidationError } from './errors.js';
+
+const BODY_LIMIT = 10_000;
 
 async function readJson(request) {
   request.setEncoding('utf8');
   let raw = '';
+  let size = 0;
   for await (const chunk of request) {
-    raw += chunk;
+    size += chunk.length;
+    if (size <= BODY_LIMIT) {
+      raw += chunk;
+    }
   }
-  return JSON.parse(raw || '{}');
+  if (size > BODY_LIMIT) {
+    throw new ValidationError('Запит завеликий');
+  }
+  let body;
+  try {
+    body = JSON.parse(raw || '{}');
+  } catch {
+    throw new ValidationError('Тіло запиту має бути коректним JSON');
+  }
+  if (body === null || typeof body !== 'object') {
+    throw new ValidationError('Тіло запиту має бути обʼєктом JSON');
+  }
+  return body;
 }
 
 function send(response, status, body) {
@@ -30,7 +48,8 @@ export function createApp({ schedule }) {
       if (error instanceof AppError) {
         send(response, error.status, { error: error.code, message: error.message });
       } else {
-        send(response, 500, { error: 'internal', message: error.message });
+        console.error(error);
+        send(response, 500, { error: 'internal', message: 'Внутрішня помилка сервера' });
       }
     }
   });
