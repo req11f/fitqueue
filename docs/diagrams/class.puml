@@ -1,0 +1,63 @@
+@startuml
+class ScheduleService {
+  -store: SqliteStore
+  +createSession(input)
+  +listWeek(date)
+}
+class BookingService {
+  -store: SqliteStore
+  +book(sessionId, memberId)
+  +cancel(bookingId)
+}
+class MemberService {
+  -store: SqliteStore
+  +register(input)
+}
+class SqliteStore {
+  -db: DatabaseSync
+  +addSession(session)
+  +addMember(member)
+  +addBooking(booking)
+  +countByStatus(sessionId, status)
+  +firstWaiting(sessionId)
+}
+class ClassSession {
+  +id: int
+  +title: string
+  +trainer: string
+  +startsAt: Date
+  +durationMin: int
+  +capacity: int
+  +overlaps(other)
+}
+class Booking {
+  +id: int
+  +status: BookingStatus
+  +createdAt: Date
+  +isActive
+}
+class Member {
+  +id: int
+  +name: string
+  +phone: string
+}
+enum BookingStatus {
+  BOOKED
+  WAITING
+  CANCELLED
+}
+class AppError
+AppError <|-- ValidationError
+AppError <|-- NotFoundError
+AppError <|-- ConflictError
+SqliteStore "1" --o "1" ScheduleService
+SqliteStore "1" --o "1" BookingService
+SqliteStore "1" --o "1" MemberService
+ClassSession "1" *-- "0..*" Booking
+Member "1" -- "0..*" Booking
+Booking ..> BookingStatus
+SqliteStore ..> ClassSession : <<create>>
+SqliteStore ..> Booking : <<create>>
+SqliteStore ..> Member : <<create>>
+MemberService ..> AppError : <<throws>>
+@enduml

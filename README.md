@@ -4,6 +4,12 @@ FitQueue – невеликий вебсервіс для спортзалу: а
 
 Навчальний наскрізний проєкт з дисципліни «Інженерія програмного забезпечення».
 
+## Architecture
+
+- [Use Case](docs/diagrams/use_case.png) ([PlantUML](docs/diagrams/use_case.puml))
+- [Class Diagram](docs/diagrams/class.png) ([PlantUML](docs/diagrams/class.puml))
+- [Sequence Diagram](docs/diagrams/sequence_booking.png) ([PlantUML](docs/diagrams/sequence_booking.puml))
+
 ## Бізнес-процес
 
 ![BPMN запису на заняття](docs/diagrams/bpmn_booking.png)

@@ -1,0 +1,34 @@
+@startuml
+actor "Клієнт" as C
+participant "app.js" as A
+participant ":BookingService" as S
+participant ":ClassSession" as K
+participant ":SqliteStore" as D
+C -> A : POST /api/sessions/1/bookings {memberId}
+activate A
+A -> S : book(1, memberId)
+activate S
+S -> D : getSession(1), getMember(memberId)
+D --> S : заняття і клієнт
+S -> K : minutesUntilStart(now)
+K --> S : хвилини
+S -> D : activeBookingsOfMember(id)
+D --> S : записи клієнта
+S -> K : overlaps(інше заняття)
+K --> S : true / false
+alt правило порушене
+  S --> A : ConflictError
+  A --> C : 409 {error, message}
+else
+  S -> D : countByStatus(1, booked)
+  D --> S : кількість
+  S -> D : countByStatus(1, waiting) (якщо місць немає)
+  D --> S : довжина черги
+  S -> D : addBooking(status)
+  D --> S : Booking
+  S --> A : {id, status, position}
+  A --> C : 201 Created
+end
+deactivate S
+deactivate A
+@enduml

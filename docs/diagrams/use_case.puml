@@ -1,0 +1,32 @@
+@startuml
+left to right direction
+actor "Клієнт" as client
+actor "Тренер" as trainer
+actor "Адміністратор" as admin
+rectangle FitQueue {
+  usecase "Переглянути розклад" as view
+  usecase "Записатися на заняття" as book
+  usecase "Скасувати запис" as cancel
+  usecase "Переглянути свої записи" as mine
+  usecase "Бачити список записаних" as roster
+  usecase "Відмітити присутніх" as attend
+  usecase "Перевірити правила запису" as rules
+  usecase "Стати в чергу" as queue
+  usecase "Перевести з черги" as promote
+  usecase "Додати заняття" as add
+  usecase "Скасувати заняття" as drop
+  usecase "Сформувати звіт про відвідуваність" as report
+}
+client -- view
+client -- book
+client -- cancel
+client -- mine
+trainer -- roster
+trainer -- attend
+admin -- add
+admin -- drop
+admin -- report
+book ..> rules : <<include>>
+queue ..> book : <<extend>>
+promote ..> cancel : <<extend>>
+@enduml
