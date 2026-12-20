@@ -1,7 +1,6 @@
 import { createServer } from 'node:http';
 import { AppError, ValidationError } from './errors.js';
-
-const BODY_LIMIT = 10_000;
+import { LIMITS } from './rules.js';
 
 async function readJson(request) {
   request.setEncoding('utf8');
@@ -9,11 +8,11 @@ async function readJson(request) {
   let size = 0;
   for await (const chunk of request) {
     size += chunk.length;
-    if (size <= BODY_LIMIT) {
+    if (size <= LIMITS.bodyMaxChars) {
       raw += chunk;
     }
   }
-  if (size > BODY_LIMIT) {
+  if (size > LIMITS.bodyMaxChars) {
     throw new ValidationError('Запит завеликий');
   }
   let body;
@@ -33,32 +32,64 @@ function send(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
-export function createApp({ schedule, members, bookings }) {
+function sendError(response, error) {
+  if (error instanceof AppError) {
+    send(response, error.status, { error: error.code, message: error.message });
+    return;
+  }
+  console.error(error);
+  send(response, 500, { error: 'internal', message: 'Внутрішня помилка сервера' });
+}
+
+const ROUTES = [
+  {
+    method: 'GET',
+    path: /^\/api\/sessions$/,
+    status: 200,
+    run: ({ schedule }, { query }) => schedule.listWeek(query.get('date')),
+  },
+  {
+    method: 'POST',
+    path: /^\/api\/sessions$/,
+    status: 201,
+    run: ({ schedule }, { body }) => schedule.createSession(body),
+  },
+  {
+    method: 'POST',
+    path: /^\/api\/members$/,
+    status: 201,
+    run: ({ members }, { body }) => members.register(body),
+  },
+  {
+    method: 'POST',
+    path: /^\/api\/sessions\/(\d+)\/bookings$/,
+    status: 201,
+    run: ({ bookings }, { id, body }) => bookings.book(id, body.memberId),
+  },
+  {
+    method: 'DELETE',
+    path: /^\/api\/bookings\/(\d+)$/,
+    status: 200,
+    run: ({ bookings }, { id }) => bookings.cancel(id),
+  },
+];
+
+export function createApp(services) {
   return createServer(async (request, response) => {
     try {
       const url = new URL(request.url, 'http://localhost');
-      if (request.method === 'GET' && url.pathname === '/api/sessions') {
-        send(response, 200, schedule.listWeek(url.searchParams.get('date')));
-      } else if (request.method === 'POST' && url.pathname === '/api/sessions') {
-        send(response, 201, schedule.createSession(await readJson(request)));
-      } else if (request.method === 'POST' && url.pathname === '/api/members') {
-        send(response, 201, members.register(await readJson(request)));
-      } else if (request.method === 'POST' && /^\/api\/sessions\/\d+\/bookings$/.test(url.pathname)) {
-        const sessionId = url.pathname.split('/')[3];
-        const body = await readJson(request);
-        send(response, 201, bookings.book(sessionId, body.memberId));
-      } else if (request.method === 'DELETE' && /^\/api\/bookings\/\d+$/.test(url.pathname)) {
-        send(response, 200, bookings.cancel(url.pathname.split('/')[3]));
-      } else {
+      const route = ROUTES.find(
+        ({ method, path }) => method === request.method && path.test(url.pathname),
+      );
+      if (!route) {
         send(response, 404, { error: 'not_found', message: 'Немає такої адреси' });
+        return;
       }
+      const [, id] = url.pathname.match(route.path);
+      const body = request.method === 'POST' ? await readJson(request) : null;
+      send(response, route.status, route.run(services, { id, body, query: url.searchParams }));
     } catch (error) {
-      if (error instanceof AppError) {
-        send(response, error.status, { error: error.code, message: error.message });
-      } else {
-        console.error(error);
-        send(response, 500, { error: 'internal', message: 'Внутрішня помилка сервера' });
-      }
+      sendError(response, error);
     }
   });
 }

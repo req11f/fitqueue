@@ -58,24 +58,20 @@ export class SqliteStore {
   }
 
   addSession(session) {
-    const result = this.#db
-      .prepare(
-        'INSERT INTO sessions (title, trainer, starts_at, duration_min, capacity) '
-          + 'VALUES (?, ?, ?, ?, ?)',
-      )
-      .run(
-        session.title,
-        session.trainer,
-        session.startsAt.toISOString(),
-        session.durationMin,
-        session.capacity,
-      );
-    return this.getSession(Number(result.lastInsertRowid));
+    const id = this.#insert(
+      'INSERT INTO sessions (title, trainer, starts_at, duration_min, capacity) '
+        + 'VALUES (?, ?, ?, ?, ?)',
+      session.title,
+      session.trainer,
+      session.startsAt.toISOString(),
+      session.durationMin,
+      session.capacity,
+    );
+    return this.getSession(id);
   }
 
   getSession(id) {
-    const row = this.#db.prepare('SELECT * FROM sessions WHERE id = ?').get(id);
-    return row ? toSession(row) : null;
+    return this.#findOne(toSession, 'SELECT * FROM sessions WHERE id = ?', id);
   }
 
   listSessionsBetween(from, to) {
@@ -86,34 +82,35 @@ export class SqliteStore {
   }
 
   addMember(member) {
-    const result = this.#db
-      .prepare('INSERT INTO members (name, phone) VALUES (?, ?)')
-      .run(member.name, member.phone);
-    return this.getMember(Number(result.lastInsertRowid));
+    const id = this.#insert(
+      'INSERT INTO members (name, phone) VALUES (?, ?)',
+      member.name,
+      member.phone,
+    );
+    return this.getMember(id);
   }
 
   getMember(id) {
-    const row = this.#db.prepare('SELECT * FROM members WHERE id = ?').get(id);
-    return row ? toMember(row) : null;
+    return this.#findOne(toMember, 'SELECT * FROM members WHERE id = ?', id);
   }
 
   findMemberByPhone(phone) {
-    const row = this.#db.prepare('SELECT * FROM members WHERE phone = ?').get(phone);
-    return row ? toMember(row) : null;
+    return this.#findOne(toMember, 'SELECT * FROM members WHERE phone = ?', phone);
   }
 
   addBooking(booking) {
-    const result = this.#db
-      .prepare(
-        'INSERT INTO bookings (session_id, member_id, status, created_at) VALUES (?, ?, ?, ?)',
-      )
-      .run(booking.sessionId, booking.memberId, booking.status, booking.createdAt.toISOString());
-    return this.getBooking(Number(result.lastInsertRowid));
+    const id = this.#insert(
+      'INSERT INTO bookings (session_id, member_id, status, created_at) VALUES (?, ?, ?, ?)',
+      booking.sessionId,
+      booking.memberId,
+      booking.status,
+      booking.createdAt.toISOString(),
+    );
+    return this.getBooking(id);
   }
 
   getBooking(id) {
-    const row = this.#db.prepare('SELECT * FROM bookings WHERE id = ?').get(id);
-    return row ? toBooking(row) : null;
+    return this.#findOne(toBooking, 'SELECT * FROM bookings WHERE id = ?', id);
   }
 
   setBookingStatus(id, status) {
@@ -134,13 +131,23 @@ export class SqliteStore {
   }
 
   firstWaiting(sessionId) {
-    const row = this.#db
-      .prepare("SELECT * FROM bookings WHERE session_id = ? AND status = 'waiting' ORDER BY id")
-      .get(sessionId);
-    return row ? toBooking(row) : null;
+    return this.#findOne(
+      toBooking,
+      "SELECT * FROM bookings WHERE session_id = ? AND status = 'waiting' ORDER BY id",
+      sessionId,
+    );
   }
 
   close() {
     this.#db.close();
+  }
+
+  #findOne(map, sql, ...params) {
+    const row = this.#db.prepare(sql).get(...params);
+    return row ? map(row) : null;
+  }
+
+  #insert(sql, ...params) {
+    return Number(this.#db.prepare(sql).run(...params).lastInsertRowid);
   }
 }
