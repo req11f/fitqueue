@@ -50,6 +50,10 @@ export class ScheduleService {
       throw new ValidationError('Невірна дата');
     }
     const to = new Date(from.getTime() + 7 * 24 * 60 * 60 * 1000);
-    return this.#store.listSessionsBetween(from, to);
+    return this.#store.listSessionsBetween(from, to).map((session) => ({
+      ...session,
+      free: session.capacity - this.#store.countByStatus(session.id, 'booked'),
+      waiting: this.#store.countByStatus(session.id, 'waiting'),
+    }));
   }
 }
